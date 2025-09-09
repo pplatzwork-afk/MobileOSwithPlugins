@@ -85,6 +85,12 @@
       <div id="testOutput"></div>
     </div>
 
+    <!-- Dashboard View -->
+    <div class="card">
+      <h2>Plant Dashboard</h2>
+      <div id="dashboardStats"></div>
+    </div>
+
     <!-- Plugin Manager -->
     <div class="card">
       <h2>Plugin Manager</h2>
@@ -104,52 +110,15 @@
       <h2>Task Engine</h2>
       <div id="taskList"></div>
     </div>
+    <!-- Plugin Registry -->
     <script>
-    // ✅ Memory Module
-    function saveMemory() {
-      const state = {
-        timestamp: Date.now(),
-        user: "Peter",
-        preferences: { theme: "dark", layout: "mobile" }
-      };
-      localStorage.setItem("devOSState", JSON.stringify(state));
-      document.getElementById("memoryStatus").innerText = "✅ State saved";
-    }
-
-    // 🔍 Vector Search Stub
-    const mockEmbeddings = {
-      "modular": [0.9, 0.1, 0.2],
-      "scaffold": [0.8, 0.2, 0.3],
-      "plant": [0.1, 0.9, 0.4],
-      "game": [0.2, 0.3, 0.9]
-    };
-
-    function runVectorSearch() {
-      const query = document.getElementById("searchInput").value.toLowerCase();
-      const results = Object.keys(mockEmbeddings)
-        .filter(key => key.includes(query))
-        .map(key => `<div class="result">🔍 Found: ${key}</div>`);
-      document.getElementById("searchResults").innerHTML = results.length ? results.join("") : "<p>No results found.</p>";
-    }
-
-    // 🧪 Acceptance Test
-    function runAcceptanceTest() {
-      const state = JSON.parse(localStorage.getItem("devOSState") || "{}");
-      const active = pluginRegistry.filter(p => p.enabled).map(p => p.name);
-      const testPassed = state.user === "Peter" && state.preferences?.theme === "dark" && active.length > 0;
-      document.getElementById("testOutput").innerText = testPassed
-        ? `✅ Test Passed. Active plugins: ${active.join(", ")}`
-        : "❌ Test Failed";
-    }
-
-    // 🔧 Plugin Registry
     const pluginRegistry = [
       {
         id: "plantTracker",
         name: "Plant Tracker",
-        version: "1.0.0",
+        version: "3.0.0",
         author: "Peter",
-        description: "Track plants, hydration history, and reminders.",
+        description: "Track, edit, and manage plant hydration, growth, and harvest.",
         enabled: true,
         register: function () {
           const container = document.createElement("div");
@@ -159,13 +128,22 @@
             <h2>Plant Tracker</h2>
             <input type="text" id="plantName" placeholder="Plant name..." />
             <input type="date" id="wateringDate" />
+            <select id="growthStage">
+              <option value="Seedling">Seedling</option>
+              <option value="Mature">Mature</option>
+              <option value="Flowering">Flowering</option>
+              <option value="Harvested">Harvested</option>
+            </select>
+            <input type="number" id="harvestedAmount" placeholder="Harvested (grams)" />
             <button onclick="addPlant()">Add Plant</button>
+            <button onclick="waterAllPlants()">💧 Water All</button>
             <div id="plantList"></div>
             <button onclick="runPlantTest()">Run Hydration Test</button>
             <div id="plantTestOutput"></div>
           `;
           document.querySelector("main").appendChild(container);
           renderPlants();
+          renderDashboard();
         },
         unregister: function () {
           const ui = document.getElementById("plantTrackerUI");
@@ -184,11 +162,121 @@
               const overdue = plants.filter(p => p.wateringDate < today);
               alert(`🌿 Overdue: ${overdue.map(p => p.name).join(", ") || "None"}`);
             }
+          },
+          {
+            name: "Water all plants",
+            run: () => waterAllPlants()
+          },
+          {
+            name: "Show dashboard",
+            run: () => renderDashboard()
           }
         ]
       }
     ];
+    // 🌿 Plant Tracker Logic
+    function addPlant() {
+      const name = document.getElementById("plantName").value.trim();
+      const date = document.getElementById("wateringDate").value;
+      const stage = document.getElementById("growthStage").value;
+      const harvested = parseInt(document.getElementById("harvestedAmount").value) || 0;
+      if (!name || !date) return alert("Please enter name and watering date.");
 
+      const plant = {
+        name,
+        wateringDate: date,
+        history: [date],
+        growthStage: stage,
+        harvested
+      };
+      const plants = JSON.parse(localStorage.getItem("plants") || "[]");
+      plants.push(plant);
+      localStorage.setItem("plants", JSON.stringify(plants));
+      renderPlants();
+      renderDashboard();
+    }
+
+    function renderPlants() {
+      const plants = JSON.parse(localStorage.getItem("plants") || "[]");
+      const html = plants.map((p, i) => `
+        <div class="result">
+          🌱 <input value="${p.name}" onchange="editPlant(${i}, 'name', this.value)" /><br>
+          💧 <input type="date" value="${p.wateringDate}" onchange="editPlant(${i}, 'wateringDate', this.value)" /><br>
+          📜 History: ${p.history.join(", ")}<br>
+          🌿 <select onchange="editPlant(${i}, 'growthStage', this.value)">
+            <option ${p.growthStage === "Seedling" ? "selected" : ""}>Seedling</option>
+            <option ${p.growthStage === "Mature" ? "selected" : ""}>Mature</option>
+            <option ${p.growthStage === "Flowering" ? "selected" : ""}>Flowering</option>
+            <option ${p.growthStage === "Harvested" ? "selected" : ""}>Harvested</option>
+          </select><br>
+          🧮 <input type="number" value="${p.harvested}" onchange="editPlant(${i}, 'harvested', this.value)" /> g<br>
+          <button onclick="removePlant(${i})">🗑️ Remove</button>
+        </div>
+      `).join("");
+      const list = document.getElementById("plantList");
+      if (list) list.innerHTML = html || "<p>No plants tracked yet.</p>";
+    }
+
+    function editPlant(index, field, value) {
+      const plants = JSON.parse(localStorage.getItem("plants") || "[]");
+      if (field === "harvested") value = parseInt(value) || 0;
+      plants[index][field] = value;
+      localStorage.setItem("plants", JSON.stringify(plants));
+      renderPlants();
+      renderDashboard();
+    }
+
+    function removePlant(index) {
+      const plants = JSON.parse(localStorage.getItem("plants") || "[]");
+      plants.splice(index, 1);
+      localStorage.setItem("plants", JSON.stringify(plants));
+      renderPlants();
+      renderDashboard();
+    }
+
+    function waterAllPlants() {
+      const today = new Date().toISOString().split("T")[0];
+      const plants = JSON.parse(localStorage.getItem("plants") || "[]");
+      plants.forEach(p => {
+        p.wateringDate = today;
+        p.history.push(today);
+      });
+      localStorage.setItem("plants", JSON.stringify(plants));
+      renderPlants();
+      renderDashboard();
+    }
+
+    function runPlantTest() {
+      const plants = JSON.parse(localStorage.getItem("plants") || "[]");
+      const today = new Date().toISOString().split("T")[0];
+      const overdue = plants.filter(p => p.wateringDate < today);
+      const output = document.getElementById("plantTestOutput");
+      if (output) {
+        output.innerText = overdue.length === 0
+          ? "✅ All plants hydrated"
+          : `❌ ${overdue.length} plant(s) need watering`;
+      }
+    }
+
+    // 📊 Dashboard View
+    function renderDashboard() {
+      const plants = JSON.parse(localStorage.getItem("plants") || "[]");
+      const today = new Date().toISOString().split("T")[0];
+      const overdue = plants.filter(p => p.wateringDate < today).length;
+      const totalHarvest = plants.reduce((sum, p) => sum + (p.harvested || 0), 0);
+      const stageCounts = plants.reduce((acc, p) => {
+        acc[p.growthStage] = (acc[p.growthStage] || 0) + 1;
+        return acc;
+      }, {});
+      const stats = `
+        🌱 Total Plants: ${plants.length}<br>
+        💧 Overdue Watering: ${overdue}<br>
+        🧮 Total Harvest: ${totalHarvest}g<br>
+        🌿 Growth Stages:<br>
+        ${Object.entries(stageCounts).map(([stage, count]) => `- ${stage}: ${count}`).join("<br>")}
+      `;
+      document.getElementById("dashboardStats").innerHTML = stats;
+    }
     // 🧠 Persist Plugin State
     function savePluginState() {
       const state = pluginRegistry.map(p => ({ id: p.id, enabled: p.enabled }));
@@ -256,54 +344,6 @@
       }
     }
 
-    // 🌿 Plant Tracker Logic
-    function addPlant() {
-      const name = document.getElementById("plantName").value.trim();
-      const date = document.getElementById("wateringDate").value;
-      if (!name || !date) return alert("Please enter both name and watering date.");
-
-      const plant = { name, wateringDate: date, history: [date] };
-      const plants = JSON.parse(localStorage.getItem("plants") || "[]");
-      plants.push(plant);
-      localStorage.setItem("plants", JSON.stringify(plants));
-      renderPlants();
-    }
-
-    function renderPlants() {
-      const plants = JSON.parse(localStorage.getItem("plants") || "[]");
-      const html = plants.map(p => `
-        <div class="result">
-          🌱 <strong>${p.name}</strong><br>
-          💧 Next: <em>${p.wateringDate}</em><br>
-          📜 History: ${p.history.join(", ")}
-        </div>
-      `).join("");
-      const list = document.getElementById("plantList");
-      if (list) list.innerHTML = html || "<p>No plants tracked yet.</p>";
-    }
-
-    function runPlantTest() {
-      const plants = JSON.parse(localStorage.getItem("plants") || "[]");
-      const today = new Date().toISOString().split("T")[0];
-      const overdue = plants.filter(p => p.wateringDate < today);
-      const output = document.getElementById("plantTestOutput");
-      if (output) {
-        output.innerText = overdue.length === 0
-          ? "✅ All plants hydrated"
-          : `❌ ${overdue.length} plant(s) need watering`;
-      }
-    }
-
-    // 🔔 Reminder System
-    setInterval(() => {
-      const plants = JSON.parse(localStorage.getItem("plants") || "[]");
-      const today = new Date().toISOString().split("T")[0];
-      const due = plants.filter(p => p.wateringDate === today);
-      if (due.length > 0) {
-        alert(`🌿 ${due.length} plant(s) need watering today!`);
-      }
-    }, 3600000); // Every hour
-
     // ⚙️ Task Engine
     let taskRegistry = [];
 
@@ -330,7 +370,7 @@
       if (task && typeof task.run === "function") {
         try {
           // 🧪 Plugin Sandbox (placeholder)
-          // In future: run in isolated iframe or VM
+          // Future: run in isolated iframe or VM
           task.run();
           alert(`✅ Task "${task.name}" executed`);
         } catch (e) {
@@ -339,18 +379,42 @@
       }
     }
 
-    // 📅 Task Scheduling Stub (future expansion)
-    function scheduleTask(taskName, intervalMs) {
-      const task = taskRegistry.find(t => t.name === taskName);
-      if (!task) return alert("❌ Task not found");
-      setInterval(() => {
-        try {
-          task.run();
-          console.log(`⏱️ Scheduled task "${task.name}" executed`);
-        } catch (e) {
-          console.error(`❌ Scheduled task "${task.name}" failed`, e);
-        }
-      }, intervalMs);
+    // 🔔 Reminder System
+    setInterval(() => {
+      const plants = JSON.parse(localStorage.getItem("plants") || "[]");
+      const today = new Date().toISOString().split("T")[0];
+      const due = plants.filter(p => p.wateringDate === today);
+      if (due.length > 0) {
+        alert(`🌿 ${due.length} plant(s) need watering today!`);
+      }
+    }, 3600000); // Every hour
+    // ✅ Memory Module
+    function saveMemory() {
+      const state = {
+        timestamp: Date.now(),
+        user: "Peter",
+        preferences: { theme: "dark", layout: "mobile" }
+      };
+      localStorage.setItem("devOSState", JSON.stringify(state));
+      document.getElementById("memoryStatus").innerText = "✅ State saved";
+    }
+
+    // 🔍 Vector Search Stub
+    const mockEmbeddings = {
+      "modular": [0.9, 0.1, 0.2],
+      "scaffold": [0.8, 0.2, 0.3],
+      "plant": [0.1, 0.9, 0.4],
+      "game": [0.2, 0.3, 0.9]
+    };
+
+    function runVectorSearch() {
+      const query = document.getElementById("searchInput").value.toLowerCase();
+      const results = Object.keys(mockEmbeddings)
+        .filter(key => key.includes(query))
+        .map(key => `<div class="result">🔍 Found: ${key}</div>`);
+      document.getElementById("searchResults").innerHTML = results.length
+        ? results.join("")
+        : "<p>No results found.</p>";
     }
 
     // 🚀 Init
