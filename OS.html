@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Developer OS</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: system-ui, sans-serif;
+      background: #f0f0f0;
+    }
+    header {
+      background: #222;
+      color: white;
+      padding: 1rem;
+      text-align: center;
+    }
+    main {
+      padding: 1rem;
+    }
+    .card {
+      background: white;
+      border-radius: 8px;
+      padding: 1rem;
+      margin-bottom: 1rem;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    button {
+      background: #007bff;
+      color: white;
+      border: none;
+      padding: 0.5rem 1rem;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #0056b3;
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 0.5rem;
+      margin-top: 0.5rem;
+      margin-bottom: 0.5rem;
+      border-radius: 4px;
+      border: 1px solid #ccc;
+    }
+    .result {
+      background: #e8f0fe;
+      padding: 0.5rem;
+      border-radius: 4px;
+      margin-top: 0.5rem;
+    }
+    label {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Developer OS</h1>
+  </header>
+  <main>
+    <!-- Memory Module -->
+    <div class="card">
+      <h2>Memory</h2>
+      <p id="memoryStatus">Checking memory...</p>
+      <button onclick="saveMemory()">Save State</button>
+    </div>
+
+    <!-- Vector Search Module -->
+    <div class="card">
+      <h2>Vector Search</h2>
+      <input type="text" id="searchInput" placeholder="Search your workspace..." />
+      <button onclick="runVectorSearch()">Search</button>
+      <div id="searchResults"></div>
+    </div>
+
+    <!-- Acceptance Test Module -->
+    <div class="card">
+      <h2>Acceptance Test</h2>
+      <button onclick="runAcceptanceTest()">Run Test</button>
+      <div id="testOutput"></div>
+    </div>
+
+    <!-- Plugin Manager -->
+    <div class="card">
+      <h2>Plugin Manager</h2>
+      <div id="pluginList"></div>
+    </div>
+
+    <!-- Plugin Editor -->
+    <div class="card">
+      <h2>Plugin Editor</h2>
+      <select id="pluginSelector"></select>
+      <textarea id="pluginCode" rows="10"></textarea>
+      <button onclick="updatePlugin()">Update Plugin</button>
+    </div>
+
+    <!-- Task Engine -->
+    <div class="card">
+      <h2>Task Engine</h2>
+      <div id="taskList"></div>
+    </div>
+    <script>
+    // ✅ Memory Module
+    function saveMemory() {
+      const state = {
+        timestamp: Date.now(),
+        user: "Peter",
+        preferences: { theme: "dark", layout: "mobile" }
+      };
+      localStorage.setItem("devOSState", JSON.stringify(state));
+      document.getElementById("memoryStatus").innerText = "✅ State saved";
+    }
+
+    // 🔍 Vector Search Stub
+    const mockEmbeddings = {
+      "modular": [0.9, 0.1, 0.2],
+      "scaffold": [0.8, 0.2, 0.3],
+      "plant": [0.1, 0.9, 0.4],
+      "game": [0.2, 0.3, 0.9]
+    };
+
+    function runVectorSearch() {
+      const query = document.getElementById("searchInput").value.toLowerCase();
+      const results = Object.keys(mockEmbeddings)
+        .filter(key => key.includes(query))
+        .map(key => `<div class="result">🔍 Found: ${key}</div>`);
+      document.getElementById("searchResults").innerHTML = results.length ? results.join("") : "<p>No results found.</p>";
+    }
+
+    // 🧪 Acceptance Test
+    function runAcceptanceTest() {
+      const state = JSON.parse(localStorage.getItem("devOSState") || "{}");
+      const active = pluginRegistry.filter(p => p.enabled).map(p => p.name);
+      const testPassed = state.user === "Peter" && state.preferences?.theme === "dark" && active.length > 0;
+      document.getElementById("testOutput").innerText = testPassed
+        ? `✅ Test Passed. Active plugins: ${active.join(", ")}`
+        : "❌ Test Failed";
+    }
+
+    // 🔧 Plugin Registry
+    const pluginRegistry = [
+      {
+        id: "plantTracker",
+        name: "Plant Tracker",
+        version: "1.0.0",
+        author: "Peter",
+        description: "Track plants, hydration history, and reminders.",
+        enabled: true,
+        register: function () {
+          const container = document.createElement("div");
+          container.className = "card";
+          container.id = "plantTrackerUI";
+          container.innerHTML = `
+            <h2>Plant Tracker</h2>
+            <input type="text" id="plantName" placeholder="Plant name..." />
+            <input type="date" id="wateringDate" />
+            <button onclick="addPlant()">Add Plant</button>
+            <div id="plantList"></div>
+            <button onclick="runPlantTest()">Run Hydration Test</button>
+            <div id="plantTestOutput"></div>
+          `;
+          document.querySelector("main").appendChild(container);
+          renderPlants();
+        },
+        unregister: function () {
+          const ui = document.getElementById("plantTrackerUI");
+          if (ui) ui.remove();
+        },
+        tasks: [
+          {
+            name: "Check hydration",
+            run: () => runPlantTest()
+          },
+          {
+            name: "List overdue plants",
+            run: () => {
+              const plants = JSON.parse(localStorage.getItem("plants") || "[]");
+              const today = new Date().toISOString().split("T")[0];
+              const overdue = plants.filter(p => p.wateringDate < today);
+              alert(`🌿 Overdue: ${overdue.map(p => p.name).join(", ") || "None"}`);
+            }
+          }
+        ]
+      }
+    ];
+
+    // 🧠 Persist Plugin State
+    function savePluginState() {
+      const state = pluginRegistry.map(p => ({ id: p.id, enabled: p.enabled }));
+      localStorage.setItem("pluginState", JSON.stringify(state));
+    }
+
+    function loadPluginState() {
+      const saved = JSON.parse(localStorage.getItem("pluginState") || "[]");
+      saved.forEach(s => {
+        const plugin = pluginRegistry.find(p => p.id === s.id);
+        if (plugin) plugin.enabled = s.enabled;
+      });
+    }
+
+    // 🚀 Plugin Manager UI
+    function renderPluginManager() {
+      const container = document.getElementById("pluginList");
+      container.innerHTML = pluginRegistry.map(p => `
+        <div class="result">
+          <strong>${p.name}</strong> <em>(v${p.version} by ${p.author})</em><br>
+          ${p.description}<br>
+          <label>
+            <input type="checkbox" ${p.enabled ? "checked" : ""} onchange="togglePlugin('${p.id}')">
+            Enabled
+          </label>
+        </div>
+      `).join("");
+    }
+
+    function togglePlugin(id) {
+      const plugin = pluginRegistry.find(p => p.id === id);
+      if (!plugin) return;
+      plugin.enabled = !plugin.enabled;
+      savePluginState();
+      plugin.enabled ? plugin.register() : plugin.unregister();
+      registerPluginTasks(plugin);
+      renderPluginManager();
+      renderTaskEngine();
+    }
+
+    // 🛠️ Plugin Editor
+    function renderPluginEditor() {
+      const selector = document.getElementById("pluginSelector");
+      selector.innerHTML = pluginRegistry.map(p => `
+        <option value="${p.id}">${p.name}</option>
+      `).join("");
+      selector.onchange = () => {
+        const plugin = pluginRegistry.find(p => p.id === selector.value);
+        document.getElementById("pluginCode").value = JSON.stringify(plugin, null, 2);
+      };
+      selector.dispatchEvent(new Event("change"));
+    }
+
+    function updatePlugin() {
+      const id = document.getElementById("pluginSelector").value;
+      const code = document.getElementById("pluginCode").value;
+      try {
+        const updated = JSON.parse(code);
+        const index = pluginRegistry.findIndex(p => p.id === id);
+        pluginRegistry[index] = updated;
+        savePluginState();
+        alert("✅ Plugin updated. Reload to apply changes.");
+      } catch (e) {
+        alert("❌ Invalid plugin code");
+      }
+    }
+
+    // 🌿 Plant Tracker Logic
+    function addPlant() {
+      const name = document.getElementById("plantName").value.trim();
+      const date = document.getElementById("wateringDate").value;
+      if (!name || !date) return alert("Please enter both name and watering date.");
+
+      const plant = { name, wateringDate: date, history: [date] };
+      const plants = JSON.parse(localStorage.getItem("plants") || "[]");
+      plants.push(plant);
+      localStorage.setItem("plants", JSON.stringify(plants));
+      renderPlants();
+    }
+
+    function renderPlants() {
+      const plants = JSON.parse(localStorage.getItem("plants") || "[]");
+      const html = plants.map(p => `
+        <div class="result">
+          🌱 <strong>${p.name}</strong><br>
+          💧 Next: <em>${p.wateringDate}</em><br>
+          📜 History: ${p.history.join(", ")}
+        </div>
+      `).join("");
+      const list = document.getElementById("plantList");
+      if (list) list.innerHTML = html || "<p>No plants tracked yet.</p>";
+    }
+
+    function runPlantTest() {
+      const plants = JSON.parse(localStorage.getItem("plants") || "[]");
+      const today = new Date().toISOString().split("T")[0];
+      const overdue = plants.filter(p => p.wateringDate < today);
+      const output = document.getElementById("plantTestOutput");
+      if (output) {
+        output.innerText = overdue.length === 0
+          ? "✅ All plants hydrated"
+          : `❌ ${overdue.length} plant(s) need watering`;
+      }
+    }
+
+    // 🔔 Reminder System
+    setInterval(() => {
+      const plants = JSON.parse(localStorage.getItem("plants") || "[]");
+      const today = new Date().toISOString().split("T")[0];
+      const due = plants.filter(p => p.wateringDate === today);
+      if (due.length > 0) {
+        alert(`🌿 ${due.length} plant(s) need watering today!`);
+      }
+    }, 3600000); // Every hour
+
+    // ⚙️ Task Engine
+    let taskRegistry = [];
+
+    function registerPluginTasks(plugin) {
+      if (plugin.tasks && plugin.enabled) {
+        plugin.tasks.forEach(task => {
+          taskRegistry.push({ pluginId: plugin.id, ...task });
+        });
+      }
+    }
+
+    function renderTaskEngine() {
+      const container = document.getElementById("taskList");
+      container.innerHTML = taskRegistry.map((task, i) => `
+        <div class="result">
+          🔧 <strong>${task.name}</strong> <em>(from ${task.pluginId})</em><br>
+          <button onclick="runTask(${i})">Run Task</button>
+        </div>
+      `).join("");
+    }
+
+    function runTask(index) {
+      const task = taskRegistry[index];
+      if (task && typeof task.run === "function") {
+        try {
+          // 🧪 Plugin Sandbox (placeholder)
+          // In future: run in isolated iframe or VM
+          task.run();
+          alert(`✅ Task "${task.name}" executed`);
+        } catch (e) {
+          alert(`❌ Task "${task.name}" failed: ${e.message}`);
+        }
+      }
+    }
+
+    // 📅 Task Scheduling Stub (future expansion)
+    function scheduleTask(taskName, intervalMs) {
+      const task = taskRegistry.find(t => t.name === taskName);
+      if (!task) return alert("❌ Task not found");
+      setInterval(() => {
+        try {
+          task.run();
+          console.log(`⏱️ Scheduled task "${task.name}" executed`);
+        } catch (e) {
+          console.error(`❌ Scheduled task "${task.name}" failed`, e);
+        }
+      }, intervalMs);
+    }
+
+    // 🚀 Init
+    window.onload = () => {
+      const state = localStorage.getItem("devOSState");
+      document.getElementById("memoryStatus").innerText = state
+        ? "✅ State loaded"
+        : "❌ No saved state";
+
+      loadPluginState();
+      pluginRegistry.forEach(p => {
+        if (p.enabled) {
+          p.register();
+          registerPluginTasks(p);
+        }
+      });
+
+      renderPluginManager();
+      renderPluginEditor();
+      renderTaskEngine();
+    };
+  </script>
+</body>
+</html>
